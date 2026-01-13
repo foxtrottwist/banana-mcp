@@ -1,0 +1,65 @@
+{
+  "manifest_version": "0.1",
+  "name": "banana-mcp",
+  "display_name": "Banana",
+  "version": "1.0.0",
+  "description": "Multi-provider image generation MCP server with style presets.",
+  "long_description": "Generate images using **Gemini** (primary) or **Hugging Face** (free fallback) with built-in style presets:\n\n- **Kawaii**: Children's book illustration style with warm palette\n- **Monochrome**: SF Symbol style flat silhouettes\n\nFeatures transparent background support, color palette enforcement, and automatic provider fallback.",
+  "author": {
+    "name": "Law Horne",
+    "email": "hello@foxtrottwist.com",
+    "url": "https://www.lawrencehorne.com/"
+  },
+  "homepage": "https://www.lawrencehorne.com/mcp",
+  "documentation": "https://github.com/foxtrottwist/banana-mcp#readme",
+  "server": {
+    "type": "node",
+    "entry_point": "dist/server.js",
+    "mcp_config": {
+      "command": "node",
+      "args": ["${__dirname}/dist/server.js"],
+      "env": {}
+    }
+  },
+  "tools": [
+    {
+      "name": "generate_image",
+      "description": "Generate image from text prompt with optional style preset"
+    },
+    {
+      "name": "edit_image",
+      "description": "Edit existing image with text instructions"
+    },
+    {
+      "name": "list_presets",
+      "description": "List available style presets and their descriptions"
+    },
+    {
+      "name": "configure_provider",
+      "description": "Configure provider API keys"
+    }
+  ],
+  "keywords": [
+    "mcp",
+    "image-generation",
+    "gemini",
+    "huggingface",
+    "ai",
+    "typescript",
+    "fastmcp",
+    "style-presets",
+    "kawaii"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/foxtrottwist/banana-mcp"
+  },
+  "compatibility": {
+    "claude_desktop": ">=0.10.0",
+    "platforms": ["darwin", "linux", "win32"],
+    "runtimes": {
+      "node": ">=22.0.0"
+    }
+  }
+}

@@ -1,5 +1,5 @@
 {
-  "manifest_version": "0.1",
+  "manifest_version": "0.3",
   "name": "banana-mcp",
   "display_name": "Banana",
   "version": "1.0.0",
@@ -18,7 +18,26 @@
     "mcp_config": {
       "command": "node",
       "args": ["${__dirname}/dist/server.js"],
-      "env": {}
+      "env": {
+        "GEMINI_API_KEY": "${GEMINI_API_KEY}",
+        "HF_TOKEN": "${HF_TOKEN}"
+      }
+    }
+  },
+  "user_config": {
+    "GEMINI_API_KEY": {
+      "type": "string",
+      "title": "Gemini API Key",
+      "description": "Your Google Gemini API key for image generation",
+      "required": false,
+      "sensitive": true
+    },
+    "HF_TOKEN": {
+      "type": "string",
+      "title": "Hugging Face Token",
+      "description": "Your Hugging Face access token (optional, for higher rate limits)",
+      "required": false,
+      "sensitive": true
     }
   },
   "tools": [

@@ -2,13 +2,13 @@
 
 ## Project Overview
 
-Multi-provider image generation MCP server using FastMCP TypeScript. Gemini as primary provider, Hugging Face Inference API as free fallback. Includes style presets for consistent asset generation.
+Gemini-powered image generation MCP server using FastMCP TypeScript. Includes style presets for consistent asset generation.
 
 ## Tech Stack
 
 - **Language:** TypeScript (ES modules)
 - **Framework:** FastMCP
-- **Providers:** @google/genai, @huggingface/inference
+- **Provider:** @google/genai
 - **Validation:** Zod
 - **Logging:** Pino
 
@@ -21,9 +21,8 @@ banana-mcp/
 ├── src/
 │   ├── server.ts     # FastMCP server, tool registration
 │   ├── providers/    # Provider implementations
-│   │   ├── gemini.ts
-│   │   └── huggingface.ts
-│   ├── presets.ts    # Style presets (kawaii, monochrome)
+│   │   └── gemini.ts
+│   ├── presets.ts    # Style presets (photorealistic, cinematic, etc.)
 │   ├── types.ts      # Shared types, Zod schemas
 │   ├── helpers.ts    # Utilities (version, file ops)
 │   └── logger.ts     # Pino logger config

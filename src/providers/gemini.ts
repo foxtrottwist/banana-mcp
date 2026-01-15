@@ -5,6 +5,7 @@ import path from "path";
 import type {
   GeneratedImage,
   GenerateOptions,
+  ImageModel,
   ImageProvider,
 } from "../types.js";
 
@@ -12,12 +13,36 @@ import { getImagesDirectory } from "../helpers.js";
 import { logger } from "../logger.js";
 import { applyPreset, getPreset } from "../presets.js";
 
+const DEFAULT_MODEL: ImageModel = "gemini-3-pro-image-preview";
+
 let apiKey: string | undefined = process.env.GEMINI_API_KEY;
 let client: GoogleGenAI | undefined;
 
 export function configureGemini(key: string): void {
   apiKey = key;
   client = new GoogleGenAI({ apiKey: key });
+}
+
+// Build config object based on model and options
+function buildConfig(
+  model: ImageModel,
+  options: GenerateOptions,
+): Record<string, unknown> {
+  const config: Record<string, unknown> = {
+    responseModalities: [Modality.TEXT, Modality.IMAGE],
+  };
+
+  // Resolution and aspectRatio only supported for Gemini 3 Pro
+  if (model === "gemini-3-pro-image-preview") {
+    if (options.resolution) {
+      config.imageSize = options.resolution;
+    }
+    if (options.aspectRatio) {
+      config.aspectRatio = options.aspectRatio;
+    }
+  }
+
+  return config;
 }
 
 function getClient(): GoogleGenAI {
@@ -37,7 +62,7 @@ export const geminiProvider: ImageProvider = {
     options: GenerateOptions,
   ): Promise<GeneratedImage> {
     const genai = getClient();
-    const model = "gemini-2.0-flash-exp";
+    const model = options.model ?? DEFAULT_MODEL;
 
     logger.info({ imagePath, model, prompt }, "Editing image with Gemini");
 
@@ -51,16 +76,40 @@ export const geminiProvider: ImageProvider = {
     // Apply preset if specified
     const enhancedPrompt = applyPreset(prompt, options.preset);
 
+    // Build parts array with source image
+    const parts: Array<
+      { inlineData: { data: string; mimeType: string } } | { text: string }
+    > = [{ inlineData: { data: base64Image, mimeType } }];
+
+    // Add reference images if provided
+    if (options.referenceImages && options.referenceImages.length > 0) {
+      for (const refPath of options.referenceImages) {
+        try {
+          const refBuffer = await readFile(refPath);
+          const refBase64 = refBuffer.toString("base64");
+          const refMimeType = refPath.toLowerCase().endsWith(".png")
+            ? "image/png"
+            : "image/jpeg";
+          parts.push({
+            inlineData: { data: refBase64, mimeType: refMimeType },
+          });
+        } catch (error) {
+          logger.warn(
+            { error, refPath },
+            "Failed to read reference image, skipping",
+          );
+        }
+      }
+    }
+
+    // Add the prompt
+    parts.push({ text: enhancedPrompt });
+
     const response = await genai.models.generateContent({
-      config: {
-        responseModalities: [Modality.TEXT, Modality.IMAGE],
-      },
+      config: buildConfig(model, options),
       contents: [
         {
-          parts: [
-            { inlineData: { data: base64Image, mimeType } },
-            { text: enhancedPrompt },
-          ],
+          parts,
           role: "user",
         },
       ],
@@ -68,12 +117,12 @@ export const geminiProvider: ImageProvider = {
     });
 
     // Extract image from response
-    const parts = response.candidates?.[0]?.content?.parts;
-    if (!parts) {
+    const responseParts = response.candidates?.[0]?.content?.parts;
+    if (!responseParts) {
       throw new Error("No response parts from Gemini");
     }
 
-    const imagePart = parts.find((p) =>
+    const imagePart = responseParts.find((p) =>
       p.inlineData?.mimeType?.startsWith("image/"),
     );
 
@@ -106,7 +155,7 @@ export const geminiProvider: ImageProvider = {
     options: GenerateOptions,
   ): Promise<GeneratedImage> {
     const genai = getClient();
-    const model = "gemini-2.0-flash-exp";
+    const model = options.model ?? DEFAULT_MODEL;
 
     logger.info({ model, options, prompt }, "Generating image with Gemini");
 
@@ -124,9 +173,7 @@ export const geminiProvider: ImageProvider = {
       : enhancedPrompt;
 
     const response = await genai.models.generateContent({
-      config: {
-        responseModalities: [Modality.TEXT, Modality.IMAGE],
-      },
+      config: buildConfig(model, options),
       contents: [{ parts: [{ text: finalPrompt }], role: "user" }],
       model,
     });

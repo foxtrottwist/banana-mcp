@@ -1,32 +1,44 @@
 export interface StylePreset {
   description: string;
   name: string;
-  palette: Record<string, string>;
   promptSuffix: string;
   transparentBg: boolean;
 }
 
 export const PRESETS: Record<string, StylePreset> = {
-  kawaii: {
-    description: "Children's book illustration style with warm palette",
-    name: "Kawaii",
-    palette: {
-      copper: "#C4956A",
-      peach: "#FFE5D9",
-      sage: "#8fa68e",
-    },
+  cinematic: {
+    description: "Film-like dramatic lighting and composition",
+    name: "Cinematic",
     promptSuffix:
-      "kawaii style, children's book illustration, soft gentle shading, transparent background, PNG with alpha channel",
+      "cinematic lighting, dramatic composition, film still, movie scene, professional photography, depth of field",
+    transparentBg: false,
+  },
+  icon: {
+    description: "Clean flat icon suitable for apps and UI",
+    name: "Icon",
+    promptSuffix:
+      "minimal flat icon, simple geometric shapes, clean design, app icon style, transparent background, PNG with alpha channel",
     transparentBg: true,
   },
-  monochrome: {
-    description: "SF Symbol style flat silhouette",
-    name: "Monochrome Icon",
-    palette: {
-      primary: "#C4956A",
-    },
+  illustration: {
+    description: "Digital illustration with clean lines and bold colors",
+    name: "Illustration",
     promptSuffix:
-      "minimal flat silhouette, single color, SF Symbol style, clean geometric shape, white background, no shading, no face",
+      "digital illustration, clean linework, bold colors, flat shading, vector art style",
+    transparentBg: false,
+  },
+  photorealistic: {
+    description: "Realistic photography style",
+    name: "Photorealistic",
+    promptSuffix:
+      "photorealistic, high detail, professional photography, natural lighting, sharp focus, 8K resolution",
+    transparentBg: false,
+  },
+  watercolor: {
+    description: "Traditional watercolor painting style",
+    name: "Watercolor",
+    promptSuffix:
+      "watercolor painting, soft edges, color bleeding, artistic brush strokes, paper texture",
     transparentBg: false,
   },
 } as const;

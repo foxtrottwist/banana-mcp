@@ -4,6 +4,12 @@ import path, { dirname, join } from "path";
 import { fileURLToPath } from "url";
 
 export function getImagesDirectory(): string {
+  // Check OUTPUT_DIRECTORY env var first (set via manifest user_config)
+  const outputDir = process.env.OUTPUT_DIRECTORY;
+  if (outputDir) {
+    return outputDir;
+  }
+
   const cwd = process.cwd();
   const homeDir = os.homedir();
 

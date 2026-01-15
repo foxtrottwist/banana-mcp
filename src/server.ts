@@ -4,16 +4,11 @@ import { z } from "zod";
 import { getVersion } from "./helpers.js";
 import { logger } from "./logger.js";
 import { listPresets, PRESETS } from "./presets.js";
-import { configureGemini, geminiProvider } from "./providers/gemini.js";
+import { geminiProvider } from "./providers/gemini.js";
 import {
-  configureHuggingFace,
-  huggingfaceProvider,
-} from "./providers/huggingface.js";
-import {
-  ConfigureProviderSchema,
+  ContinueEditingSchema,
   EditImageSchema,
   GenerateImageSchema,
-  type ImageProvider,
 } from "./types.js";
 
 const server = new FastMCP({
@@ -21,62 +16,8 @@ const server = new FastMCP({
   version: getVersion() as `${number}.${number}.${number}`,
 });
 
-// Provider selection logic
-function selectProvider(requested?: "gemini" | "huggingface"): ImageProvider {
-  if (requested === "gemini") {
-    if (!geminiProvider.isConfigured()) {
-      throw new Error(
-        "Gemini provider requested but not configured. Set GEMINI_API_KEY or use configure_provider tool.",
-      );
-    }
-    return geminiProvider;
-  }
-
-  if (requested === "huggingface") {
-    return huggingfaceProvider;
-  }
-
-  // Auto-select: prefer Gemini if configured, fallback to HF
-  if (geminiProvider.isConfigured()) {
-    return geminiProvider;
-  }
-
-  logger.info("Gemini not configured, falling back to Hugging Face");
-  return huggingfaceProvider;
-}
-
-// Tool: configure_provider
-server.addTool({
-  annotations: {
-    openWorldHint: false,
-    readOnlyHint: false,
-    title: "Configure Provider",
-  },
-  description:
-    "Configure an image generation provider with an API key. Supports gemini and huggingface providers.",
-  async execute(args, { log }) {
-    const { apiKey, provider } = args;
-
-    log.info(`Configuring ${provider} provider`);
-
-    if (provider === "gemini") {
-      configureGemini(apiKey);
-    } else {
-      configureHuggingFace(apiKey);
-    }
-
-    return {
-      content: [
-        {
-          text: `Successfully configured ${provider} provider.`,
-          type: "text" as const,
-        },
-      ],
-    };
-  },
-  name: "configure_provider",
-  parameters: ConfigureProviderSchema,
-});
+// Track last generated/edited image for continue_editing
+let lastImagePath: null | string = null;
 
 // Tool: edit_image
 server.addTool({
@@ -86,33 +27,43 @@ server.addTool({
     title: "Edit Image",
   },
   description:
-    "Edit an existing image using AI. Requires Gemini provider (Hugging Face does not support image editing).",
+    "Edit an existing image using AI with optional reference images for style transfer. Supports model selection (gemini-3-pro for quality, gemini-2.5-flash for speed).",
   async execute(args, { log }) {
-    const { aspectRatio, imagePath, preset, prompt } = args;
+    const {
+      aspectRatio,
+      imagePath,
+      model,
+      preset,
+      prompt,
+      referenceImages,
+      resolution,
+    } = args;
 
-    log.info("Editing image", { imagePath, preset, prompt });
+    log.info("Editing image", { imagePath, model, preset, prompt });
 
     if (!geminiProvider.isConfigured()) {
       throw new Error(
-        "Image editing requires Gemini provider. Set GEMINI_API_KEY or use configure_provider tool.",
+        "Gemini API key not configured. Set GEMINI_API_KEY environment variable.",
       );
-    }
-
-    if (!geminiProvider.edit) {
-      throw new Error("Gemini provider does not support editing");
     }
 
     const result = await geminiProvider.edit(imagePath, prompt, {
       aspectRatio,
+      model,
       preset,
+      referenceImages,
+      resolution,
     });
+
+    // Update last image path for continue_editing
+    lastImagePath = result.path;
 
     log.info("Image edited successfully", { path: result.path });
 
     return {
       content: [
         {
-          text: `Image edited successfully.\n\nPath: ${result.path}\nMIME Type: ${result.mimeType}`,
+          text: `Image edited successfully.\n\nPath: ${result.path}\nMIME Type: ${result.mimeType}\nModel: ${model ?? "gemini-3-pro-image-preview"}`,
           type: "text" as const,
         },
         {
@@ -135,78 +86,160 @@ server.addTool({
     title: "Generate Image",
   },
   description:
-    "Generate an image from a text prompt. Uses Gemini if configured, falls back to Hugging Face. Supports style presets (kawaii, monochrome).",
+    "Generate an image from a text prompt using Gemini. Supports style presets (photorealistic, cinematic, illustration, watercolor, icon), model selection (gemini-3-pro for quality ~10-15s, gemini-2.5-flash for speed ~3-5s), and resolution (1K, 2K, 4K for gemini-3-pro).",
   async execute(args, { log }) {
-    const {
-      aspectRatio,
-      preset,
-      prompt,
-      provider: requestedProvider,
-      transparentBg,
-    } = args;
+    const { aspectRatio, model, preset, prompt, resolution, transparentBg } =
+      args;
 
-    log.info("Generating image", { preset, prompt, requestedProvider });
+    log.info("Generating image", { model, preset, prompt });
 
-    const provider = selectProvider(requestedProvider);
-    log.info(`Using provider: ${provider.name}`);
-
-    try {
-      const result = await provider.generate(prompt, {
-        aspectRatio,
-        preset,
-        transparentBg,
-      });
-
-      log.info("Image generated successfully", { path: result.path });
-
-      return {
-        content: [
-          {
-            text: `Image generated successfully using ${provider.name}.\n\nPath: ${result.path}\nMIME Type: ${result.mimeType}`,
-            type: "text" as const,
-          },
-          {
-            data: result.base64,
-            mimeType: result.mimeType,
-            type: "image" as const,
-          },
-        ],
-      };
-    } catch (error) {
-      // If Gemini fails and we weren't explicitly requesting it, try HF fallback
-      if (
-        provider.name === "gemini" &&
-        requestedProvider !== "gemini" &&
-        huggingfaceProvider.isConfigured()
-      ) {
-        log.warn("Gemini failed, attempting Hugging Face fallback");
-
-        const fallbackResult = await huggingfaceProvider.generate(prompt, {
-          aspectRatio,
-          preset,
-          transparentBg,
-        });
-
-        return {
-          content: [
-            {
-              text: `Image generated using fallback provider (huggingface).\n\nPath: ${fallbackResult.path}\nMIME Type: ${fallbackResult.mimeType}`,
-              type: "text" as const,
-            },
-            {
-              data: fallbackResult.base64,
-              mimeType: fallbackResult.mimeType,
-              type: "image" as const,
-            },
-          ],
-        };
-      }
-
-      throw error;
+    if (!geminiProvider.isConfigured()) {
+      throw new Error(
+        "Gemini API key not configured. Set GEMINI_API_KEY environment variable.",
+      );
     }
+
+    const result = await geminiProvider.generate(prompt, {
+      aspectRatio,
+      model,
+      preset,
+      resolution,
+      transparentBg,
+    });
+
+    // Update last image path for continue_editing
+    lastImagePath = result.path;
+
+    log.info("Image generated successfully", { path: result.path });
+
+    return {
+      content: [
+        {
+          text: `Image generated successfully.\n\nPath: ${result.path}\nMIME Type: ${result.mimeType}\nModel: ${model ?? "gemini-3-pro-image-preview"}`,
+          type: "text" as const,
+        },
+        {
+          data: result.base64,
+          mimeType: result.mimeType,
+          type: "image" as const,
+        },
+      ],
+    };
   },
   name: "generate_image",
   parameters: GenerateImageSchema,
+});
+
+// Tool: continue_editing
+server.addTool({
+  annotations: {
+    openWorldHint: true,
+    readOnlyHint: false,
+    title: "Continue Editing",
+  },
+  description:
+    "Continue editing the last generated or edited image. Use for iterative refinements without specifying the file path. Supports reference images for style guidance.",
+  async execute(args, { log }) {
+    const { aspectRatio, model, preset, prompt, referenceImages, resolution } =
+      args;
+
+    if (!lastImagePath) {
+      throw new Error(
+        "No previous image found. Use generate_image or edit_image first.",
+      );
+    }
+
+    log.info("Continuing edit on last image", {
+      lastImagePath,
+      preset,
+      prompt,
+    });
+
+    if (!geminiProvider.isConfigured()) {
+      throw new Error(
+        "Gemini API key not configured. Set GEMINI_API_KEY environment variable.",
+      );
+    }
+
+    const result = await geminiProvider.edit(lastImagePath, prompt, {
+      aspectRatio,
+      model,
+      preset,
+      referenceImages,
+      resolution,
+    });
+
+    // Update last image path
+    lastImagePath = result.path;
+
+    log.info("Image edited successfully", { path: result.path });
+
+    return {
+      content: [
+        {
+          text: `Image edited successfully.\n\nPrevious: ${lastImagePath}\nNew: ${result.path}\nMIME Type: ${result.mimeType}\nModel: ${model ?? "gemini-3-pro-image-preview"}`,
+          type: "text" as const,
+        },
+        {
+          data: result.base64,
+          mimeType: result.mimeType,
+          type: "image" as const,
+        },
+      ],
+    };
+  },
+  name: "continue_editing",
+  parameters: ContinueEditingSchema,
+});
+
+// Tool: get_last_image_info
+server.addTool({
+  annotations: {
+    openWorldHint: false,
+    readOnlyHint: true,
+    title: "Get Last Image Info",
+  },
+  description:
+    "Get information about the last generated or edited image, including file path and size.",
+  async execute(_args, { log }) {
+    log.info("Getting last image info");
+
+    if (!lastImagePath) {
+      return {
+        content: [
+          {
+            text: "No previous image found. Use generate_image or edit_image first.",
+            type: "text" as const,
+          },
+        ],
+      };
+    }
+
+    // Get file info
+    const { stat } = await import("fs/promises");
+    try {
+      const stats = await stat(lastImagePath);
+      return {
+        content: [
+          {
+            text: `Last Image Information:\n\nPath: ${lastImagePath}\nSize: ${Math.round(stats.size / 1024)} KB\nModified: ${stats.mtime.toLocaleString()}\n\nUse continue_editing to make further changes.`,
+            type: "text" as const,
+          },
+        ],
+      };
+    } catch {
+      return {
+        content: [
+          {
+            text: `Last image path: ${lastImagePath}\n\nNote: File may have been moved or deleted.`,
+            type: "text" as const,
+          },
+        ],
+      };
+    }
+  },
+  name: "get_last_image_info",
+  parameters: z.object({}),
 });
 
 // Tool: list_presets

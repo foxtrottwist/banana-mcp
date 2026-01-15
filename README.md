@@ -1,13 +1,14 @@
 # banana-mcp
 
-Multi-provider image generation MCP server with style presets.
+Gemini-powered image generation MCP server with style presets.
 
 ## Features
 
-- **Multi-provider**: Gemini (primary) with Hugging Face fallback
-- **Style presets**: Kawaii illustrations, monochrome SF Symbol icons
-- **Transparent backgrounds**: Automatic for kawaii preset
-- **Color palette enforcement**: Consistent warm palette across generations
+- **Gemini Models**: Choose between gemini-3-pro (quality) and gemini-2.5-flash (speed)
+- **Style Presets**: Photorealistic, cinematic, illustration, watercolor, and icon styles
+- **Resolution Control**: 1K, 2K, or 4K output (gemini-3-pro only)
+- **Iterative Editing**: Continue refining images with the continue_editing tool
+- **Reference Images**: Use style transfer with reference image support
 
 ## Installation
 
@@ -24,37 +25,31 @@ Set your Gemini API key:
 export GEMINI_API_KEY="your-key-here"
 ```
 
-Or configure via the `configure_provider` tool at runtime.
+Optionally set a custom output directory:
 
-If no Gemini key is configured, falls back to Hugging Face Inference API (free, no key required).
+```bash
+export OUTPUT_DIRECTORY="/path/to/images"
+```
 
 ## Tools
 
-| Tool                 | Description                                                |
-| -------------------- | ---------------------------------------------------------- |
-| `generate_image`     | Generate image from text prompt with optional style preset |
-| `edit_image`         | Edit existing image with text instructions                 |
-| `list_presets`       | List available style presets                               |
-| `configure_provider` | Configure provider API keys                                |
+| Tool                  | Description                                                     |
+| --------------------- | --------------------------------------------------------------- |
+| `generate_image`      | Generate image from text prompt with model/resolution selection |
+| `edit_image`          | Edit existing image with reference images support               |
+| `continue_editing`    | Continue editing the last generated/edited image                |
+| `get_last_image_info` | Get information about the last generated/edited image           |
+| `list_presets`        | List available style presets and their descriptions             |
 
 ## Style Presets
 
-### Kawaii
-
-Children's book illustration style with warm palette:
-
-- Copper brown (#C4956A)
-- Sage green (#8fa68e)
-- Warm peach (#FFE5D9)
-- Transparent backgrounds
-
-### Monochrome
-
-SF Symbol style flat silhouettes:
-
-- Single color (copper #C4956A)
-- White background
-- Clean geometric shapes
+| Preset           | Description                                  |
+| ---------------- | -------------------------------------------- |
+| `photorealistic` | Realistic photography style with high detail |
+| `cinematic`      | Film-like dramatic lighting and composition  |
+| `illustration`   | Digital illustration with clean lines        |
+| `watercolor`     | Traditional watercolor painting style        |
+| `icon`           | Clean flat icon suitable for apps and UI     |
 
 ## Development
 

@@ -17,7 +17,6 @@
     "model-context-protocol",
     "image-generation",
     "gemini",
-    "huggingface",
     "ai",
     "typescript",
     "fastmcp"
@@ -29,10 +28,9 @@
   "homepage": "https://lawrencehorne.com/mcp",
   "type": "module",
   "license": "MIT",
-  "description": "Multi-provider image generation MCP server with style presets.",
+  "description": "Gemini-powered image generation MCP server with style presets.",
   "dependencies": {
     "@google/genai": "^1.16.0",
-    "@huggingface/inference": "^3.0.0",
     "fastmcp": "^3.13.0",
     "pino": "^9.7.0",
     "zod": "^3.24.4"

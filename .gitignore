@@ -35,5 +35,4 @@ temp/
 generated-images/
 
 # Claude Code local files
-.claude/settings.local.json
-.claude/*.local.md
+.claude/
